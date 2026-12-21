@@ -2550,14 +2550,7 @@ def tree_all(
         :data:`True` if all leaves in ``tree`` are true, or if ``tree`` is empty.
         Otherwise, :data:`False`.
     """
-    return all(
-        tree_iter(
-            tree,  # type: ignore[arg-type]
-            is_leaf=is_leaf,  # type: ignore[arg-type]
-            none_is_leaf=none_is_leaf,
-            namespace=namespace,
-        ),
-    )
+    return all(tree_iter(tree, is_leaf=is_leaf, none_is_leaf=none_is_leaf, namespace=namespace))
 
 
 def tree_any(
@@ -2602,14 +2595,7 @@ def tree_any(
         :data:`True` if any leaves in ``tree`` are true. Otherwise, :data:`False`.
         If ``tree`` is empty, return :data:`False`.
     """
-    return any(
-        tree_iter(
-            tree,  # type: ignore[arg-type]
-            is_leaf=is_leaf,  # type: ignore[arg-type]
-            none_is_leaf=none_is_leaf,
-            namespace=namespace,
-        ),
-    )
+    return any(tree_iter(tree, is_leaf=is_leaf, none_is_leaf=none_is_leaf, namespace=namespace))
 
 
 class FlattenOneLevelOutput(NamedTuple, Generic[T]):
