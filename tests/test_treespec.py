@@ -39,7 +39,6 @@ import helpers
 import optree
 from helpers import (
     GLOBAL_NAMESPACE,
-    HAS_DEFERRED_TYPE_REFS,
     NAMESPACED_TREE,
     NODETYPE_REGISTRY,
     OPTREE_HAS_FROZENDICT,
@@ -57,7 +56,6 @@ from helpers import (
     parametrize,
     recursionlimit,
     skipif_android,
-    skipif_deferred_type_refs,
     skipif_ios,
     skipif_pypy,
     skipif_wasm,
@@ -421,14 +419,9 @@ def test_treespec_self_referential():
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
-@skipif_deferred_type_refs
 def test_treespec_custom_node_reference_cycle_is_collectable():
-    # A treespec reaches a registered custom type through the shared registration held by its custom
-    # node. Once the registry no longer pins the registration, the node is its sole owner, so
-    # `PyTreeSpec::PyTpTraverse` reports those objects and the cyclic GC can collect a cycle through
-    # them. The cycle keeps the heap type alive, and free-threaded builds before 3.14 hold deferred
-    # references to type objects in per-thread caches, so `gc_collect()` cannot reclaim it there.
-    # 3.14t does, so this keeps free-threaded coverage.
+    # After unregistration, the custom node is the sole owner of the registration.
+    # `PyTreeSpec::PyTpTraverse` must visit the registered type so GC can collect the cycle.
     class Cyclic:
         pass
 
@@ -452,7 +445,6 @@ def test_treespec_custom_node_reference_cycle_is_collectable():
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
-@skipif_deferred_type_refs
 def test_treespec_custom_node_reference_cycle_is_collectable_with_repeated_nodes():
     # Regression: the traverse reported a registration's members only when a single node held it,
     # so a treespec containing the same registered type more than once never reported them and the
@@ -513,8 +505,7 @@ def test_treespec_shared_registration_refs_are_not_reported():
     wr = weakref.ref(Shared)
     del Shared
     gc_collect()
-    if not HAS_DEFERRED_TYPE_REFS:
-        assert wr() is None
+    assert wr() is None
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
@@ -548,8 +539,7 @@ def test_treespec_shared_registration_is_still_not_reported_with_repeated_nodes(
     wr = weakref.ref(Shared)
     del Shared
     gc_collect()
-    if not HAS_DEFERRED_TYPE_REFS:
-        assert wr() is None
+    assert wr() is None
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
@@ -808,10 +798,9 @@ def test_treespec_pickle_roundtrip(
 @skipif_android
 @skipif_ios
 def test_treespec_pickle_all_protocols_roundtrip():
-    # pybind11's pickle support reconstructs cleanly only at protocol >= 2. Protocols 0 and 1 used
-    # to reconstruct via `object.__new__`, which pybind11 rejects with an untranslated C++ exception
-    # that aborts the interpreter (SIGABRT). Run in a subprocess so a regression fails this test
-    # rather than killing the whole suite.
+    # Before pybind/pybind11#6301, the default reduction for protocols 0 and 1 could abort the
+    # interpreter in `object.__new__`. Exercise our custom `PyTreeSpec.__reduce__` in a subprocess
+    # so a regression on older pybind11 versions cannot abort the entire suite.
     check_script_in_subprocess(
         r"""
         import pickle
@@ -827,8 +816,7 @@ def test_treespec_pickle_all_protocols_roundtrip():
             defaultdict(int, {'b': 1, 'a': 2}),
         ]
         if sys.version_info >= (3, 15) and optree._C.OPTREE_HAS_FROZENDICT:
-            # `frozendict` node data is the same mutable key list as `dict`, and the protocol 0/1
-            # path reduces through `copyreg.__newobj__` rather than pybind11's own reduction.
+            # `frozendict` uses the same mutable key list as `dict` for its node data.
             trees.append(frozendict({'b': 1, 'a': 2, 'c': (3, 4)}))
 
         for tree in trees:
