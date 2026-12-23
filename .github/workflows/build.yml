@@ -139,7 +139,8 @@ jobs:
         # Reference: https://cibuildwheel.pypa.io
         target:
           - { runner: ubuntu-latest, platform: linux, archs: "auto64" }
-          - { runner: ubuntu-latest, platform: linux, archs: "auto32" }
+          # Restore `ubuntu-latest` after actions/runner-images#14790 is fixed.
+          - { runner: ubuntu-24.04, platform: linux, archs: "auto32" }
           - { runner: ubuntu-24.04-arm, platform: linux, archs: "aarch64" }
           - { runner: ubuntu-latest, platform: linux, archs: "ppc64le" }
           - { runner: ubuntu-latest, platform: linux, archs: "s390x" }
@@ -349,7 +350,7 @@ jobs:
 
       - name: Build wheels
         if: matrix.python-version != '3.13t'
-        uses: pypa/cibuildwheel@v4.3
+        uses: pypa/cibuildwheel@v4.4
         env:
           CIBW_BUILD: ${{ env.CIBW_BUILD }}
           CIBW_PLATFORM: ${{ matrix.target.platform }}

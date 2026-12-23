@@ -126,7 +126,6 @@ def cmake_context(
         yield cmake_exe
 
 
-# pylint: disable-next=too-few-public-methods
 class CMakeExtension(Extension):
     def __init__(
         self,

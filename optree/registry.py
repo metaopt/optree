@@ -69,7 +69,7 @@ __all__ = [
 
 
 if sys.version_info >= (3, 15) and _C.OPTREE_HAS_FROZENDICT:  # pragma: >=3.15 cover
-    from builtins import frozendict  # pylint: disable=no-name-in-module
+    from builtins import frozendict
 
 
 @dataclasses.dataclass(init=True, repr=True, eq=True, frozen=True, slots=True)
@@ -445,7 +445,6 @@ def register_pytree_node_class(
 ) -> CustomTreeNodeType: ...
 
 
-# pylint: disable-next=too-many-branches
 def register_pytree_node_class(  # noqa: C901
     cls: CustomTreeNodeType | str | None = None,
     /,
@@ -591,8 +590,6 @@ def register_pytree_node_class(  # noqa: C901
             )
 
         # Add dunder-styled wrapper methods to the class
-        # pylint: disable=no-member
-
         @functools.wraps(cls.tree_flatten)  # type: ignore[attr-defined]
         def __tree_flatten__(  # noqa: N807
             self: CustomTreeNode[T],
@@ -614,9 +611,8 @@ def register_pytree_node_class(  # noqa: C901
             children: Children[T],
             /,
         ) -> CustomTreeNode[T]:
+            # pylint: disable-next=no-member
             return cls.tree_unflatten(metadata, children)  # type: ignore[attr-defined]
-
-        # pylint: enable=no-member
 
         cls.__tree_flatten__ = __tree_flatten__  # type: ignore[method-assign]
         cls.__tree_unflatten__ = __tree_unflatten__  # type: ignore[method-assign,assignment]
@@ -935,7 +931,6 @@ def _namedtuple_flatten(tup: NamedTuple[T], /) -> tuple[tuple[T, ...], type[Name
     return tup, type(tup)
 
 
-# pylint: disable-next=line-too-long
 def _namedtuple_unflatten(cls: type[NamedTuple[T]], children: Iterable[T], /) -> NamedTuple[T]:  # type: ignore[type-arg]
     return cls(*children)  # type: ignore[call-overload]
 

@@ -196,8 +196,6 @@ format.max-line-length = 120
 messages-control.disable = [
     "consider-using-from-import",
     "duplicate-code",
-    "unpacking-non-sequence",
-    "unsubscriptable-object",
     "wrong-import-order",
 ]
 messages-control.enable = ["c-extension-no-member"]
