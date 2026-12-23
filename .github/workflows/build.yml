@@ -139,7 +139,7 @@ jobs:
         # Reference: https://cibuildwheel.pypa.io
         target:
           - { runner: ubuntu-latest, platform: linux, archs: "auto64" }
-          # Restore `ubuntu-latest` after actions/runner-images#14790 is fixed and before merging.
+          # Restore `ubuntu-latest` after actions/runner-images#14790 is fixed.
           - { runner: ubuntu-24.04, platform: linux, archs: "auto32" }
           - { runner: ubuntu-24.04-arm, platform: linux, archs: "aarch64" }
           - { runner: ubuntu-latest, platform: linux, archs: "ppc64le" }
