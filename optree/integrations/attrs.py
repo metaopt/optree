@@ -239,7 +239,7 @@ def define(
 ) -> _TypeT: ...
 
 
-def define(  # pylint: disable=function-redefined
+def define(
     cls: _TypeT | None = None,
     /,
     *,
@@ -295,7 +295,7 @@ def frozen(
 ) -> _TypeT: ...
 
 
-def frozen(  # pylint: disable=function-redefined
+def frozen(
     cls: _TypeT | None = None,
     /,
     *,
@@ -371,7 +371,7 @@ def register_node(
 ) -> _TypeT: ...
 
 
-def register_node(  # noqa: C901 # pylint: disable=function-redefined,too-many-branches
+def register_node(  # noqa: C901 # pylint: disable=too-many-branches
     cls: _TypeT | str | None = None,
     /,
     *,
@@ -490,7 +490,6 @@ def register_node(  # noqa: C901 # pylint: disable=function-redefined,too-many-b
         metadata = tuple((a.alias, getattr(obj, a.name)) for a in metadata_fields.values())
         return children, metadata, children_field_names
 
-    # pylint: disable-next=line-too-long
     def unflatten_func(metadata: tuple[tuple[str, Any], ...], children: tuple[_U, ...], /) -> _T:  # type: ignore[type-var]
         kwargs = dict(zip(children_aliases, children, strict=True))
         kwargs.update(metadata)

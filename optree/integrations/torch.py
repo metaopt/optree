@@ -37,7 +37,6 @@ if TYPE_CHECKING:
 __all__ = ['TensorTree', 'tree_ravel']
 
 
-# pylint: disable-next=invalid-name
 TensorTree: TypeAlias = PyTreeTypeVar('TensorTree', torch.Tensor)  # type: ignore[valid-type]
 
 

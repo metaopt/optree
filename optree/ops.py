@@ -3672,7 +3672,7 @@ def treespec_from_collection(
 
 STANDARD_DICT_TYPES: frozenset[type] = frozenset({dict, OrderedDict, defaultdict})
 if sys.version_info >= (3, 15) and _C.OPTREE_HAS_FROZENDICT:  # pragma: >=3.15 cover
-    from builtins import frozendict  # pylint: disable=no-name-in-module
+    from builtins import frozendict
 
     STANDARD_DICT_TYPES |= frozenset({frozendict})
 
@@ -3860,7 +3860,6 @@ def prefix_errors(  # noqa: C901
             )
             for e in prefix_tree_entries
         ]
-        # pylint: disable-next=invalid-name
         for e, t1, t2 in zip(entries, prefix_tree_children, full_tree_children, strict=True):
             yield from helper(accessor + e, t1, t2)  # type: ignore[arg-type]
 

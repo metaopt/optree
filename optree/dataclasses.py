@@ -318,7 +318,7 @@ def dataclass(  # noqa: D417 # pylint: disable=function-redefined
 
 
 class _DataclassDecorator(Protocol[_TypeT]):  # pylint: disable=too-few-public-methods
-    def __call__(  # pylint: disable=arguments-differ
+    def __call__(
         self,
         cls: _TypeT,
         /,
@@ -470,7 +470,7 @@ def register_node(
 ) -> _TypeT: ...
 
 
-def register_node(  # noqa: C901 # pylint: disable=function-redefined,too-many-branches
+def register_node(  # noqa: C901 # pylint: disable=too-many-branches
     cls: _TypeT | str | None = None,
     /,
     *,
@@ -604,7 +604,6 @@ def register_node(  # noqa: C901 # pylint: disable=function-redefined,too-many-b
         metadata = tuple((name, getattr(obj, name)) for name in metadata_fields)
         return children, metadata, children_field_names
 
-    # pylint: disable-next=line-too-long
     def unflatten_func(metadata: tuple[tuple[str, Any], ...], children: tuple[_U, ...], /) -> _T:  # type: ignore[type-var]
         kwargs = dict(zip(children_field_names, children, strict=True))
         kwargs.update(metadata)
