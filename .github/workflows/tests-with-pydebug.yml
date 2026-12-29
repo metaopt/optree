@@ -83,6 +83,8 @@ jobs:
             python-abiflags: "td"
           - python-version: "3.12"
             python-abiflags: "td"
+          - python-version: "3.13"
+            python-abiflags: "td"
       fail-fast: false
     timeout-minutes: 240
     steps:

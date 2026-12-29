@@ -524,11 +524,9 @@ void BuildModule(py::module_ &mod) {
         .def(
             "__reduce__",
             [](const py::handle &self) -> py::object {
-                // pybind11's pickle support (`__getstate__`/`__setstate__`) reconstructs via the
-                // protocol >= 2 `copyreg.__newobj__` reduction. At protocol 0/1 the default
-                // reduction goes through `object.__new__`, which pybind11 rejects with an
-                // untranslated C++ exception that aborts the interpreter. Return the `__newobj__`
-                // reduction explicitly so every protocol reconstructs via `cls.__new__(cls)`.
+                // pybind/pybind11#6301 added `__reduce_ex__` to `py::pickle` for protocols 0 and 1.
+                // Older versions could abort in `object.__new__`. Keep our `__reduce__` on all
+                // versions so every protocol reconstructs via `cls.__new__(cls)`.
                 const py::object newobj = py::module_::import("copyreg").attr("__newobj__");
                 return py::make_tuple(newobj,
                                       py::make_tuple(py::type::handle_of(self)),

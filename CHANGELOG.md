@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - Drop Python 3.9 support by [@XuehaiPan](https://github.com/XuehaiPan) in [#272](https://github.com/metaopt/optree/pull/272).
+- Drop support for experimental free-threaded CPython 3.13 (`3.13t`) by [@XuehaiPan](https://github.com/XuehaiPan) in [#303](https://github.com/metaopt/optree/pull/303). This follows the removal of `3.13t` support upstream in [`cibuildwheel` #2684](https://github.com/pypa/cibuildwheel/pull/2684) and [`pybind11` #6358](https://github.com/pybind/pybind11/pull/6358). Regular CPython 3.13 remains supported.
 
 ---
 
