@@ -521,7 +521,7 @@ void BuildModule(py::module_ &mod) {
              "Serialization support for PyTreeSpec.",
              py::arg("state"),
              py::pos_only())
-        .def(
+        .def_method_pos_only(
             "__reduce__",
             [](const py::handle &self) -> py::object {
                 // pybind/pybind11#6301 added `__reduce_ex__` to `py::pickle` for protocols 0 and 1.
@@ -532,8 +532,7 @@ void BuildModule(py::module_ &mod) {
                                       py::make_tuple(py::type::handle_of(self)),
                                       self.attr("__getstate__")());
             },
-            "Reduce the treespec to a picklable form supporting all pickle protocols.",
-            py::pos_only());
+            "Reduce the treespec to a picklable form supporting all pickle protocols.");
 
     auto PyTreeIterTypeObject =
 #if defined(PYBIND11_HAS_INTERNALS_WITH_SMART_HOLDER_SUPPORT)
