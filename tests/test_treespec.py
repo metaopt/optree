@@ -42,6 +42,7 @@ from helpers import (
     NAMESPACED_TREE,
     NODETYPE_REGISTRY,
     OPTREE_HAS_FROZENDICT,
+    PYBIND11_VERSION_HEX,
     PYPY,
     STANDARD_DICT_TYPES,
     TEST_ROOT,
@@ -794,6 +795,13 @@ def test_treespec_pickle_roundtrip(
                 )
 
 
+def test_treespec_pickle_reducer():
+    methods = vars(optree.PyTreeSpec)
+    assert '__reduce__' in methods
+    if PYBIND11_VERSION_HEX >= 0x030200F0:  # pybind11 3.2.0
+        assert '__reduce_ex__' in methods
+
+
 @skipif_wasm
 @skipif_android
 @skipif_ios
@@ -911,7 +919,8 @@ def test_treespec_getstate_does_not_alias_internal_node_data():
         before = repr(state)
 
         for node in node_states:
-            kind, node_data, node_entries, original_keys = node[0], node[2], node[3], node[7]
+            kind = optree.PyTreeKind(node[0])
+            node_data, node_entries, original_keys = node[2], node[3], node[7]
             if kind in {optree.PyTreeKind.DICT, optree.PyTreeKind.ORDEREDDICT}:
                 node_data.append('injected')  # a dict/OrderedDict node's keys list
             elif kind == optree.PyTreeKind.DEFAULTDICT:
@@ -957,17 +966,15 @@ def test_treespec_getstate_aliases_custom_node_data():
             namespace='getstate_alias_custom',
         )
         before = repr(treespec)
-        custom_state = next(
-            node for node in treespec.__getstate__()[0] if node[0] == optree.PyTreeKind.CUSTOM
-        )
+        # Pickled kinds are integers. Before pybind11 3, `PyTreeKind` is not an `IntEnum`.
+        custom_kind = int(optree.PyTreeKind.CUSTOM)
+        custom_state = next(node for node in treespec.__getstate__()[0] if node[0] == custom_kind)
         assert custom_state[2] == {'alpha': 3, 'beta': 4}
 
         # Mutate the aliased metadata in place via the pickled state.
         custom_state[2]['gamma'] = 5  # mutate the aliased metadata in place
 
-        aliased = next(
-            node for node in treespec.__getstate__()[0] if node[0] == optree.PyTreeKind.CUSTOM
-        )
+        aliased = next(node for node in treespec.__getstate__()[0] if node[0] == custom_kind)
         assert aliased[2] is custom_state[2]
         assert aliased[2] == {'alpha': 3, 'beta': 4, 'gamma': 5}  # the mutation reached the spec
         assert repr(treespec) == before.replace(
@@ -982,9 +989,7 @@ def test_treespec_getstate_aliases_custom_node_data():
         # succeeds and rebuilds a different object: the corruption is silent, not an error.
         custom_state[2].clear()
         custom_state[2]['alpha'] = 42
-        aliased = next(
-            node for node in treespec.__getstate__()[0] if node[0] == optree.PyTreeKind.CUSTOM
-        )
+        aliased = next(node for node in treespec.__getstate__()[0] if node[0] == custom_kind)
         assert aliased[2] is custom_state[2]
         assert aliased[2] == {'alpha': 42}
         assert repr(treespec) == before.replace(
@@ -1033,7 +1038,8 @@ def test_treespec_setstate_does_not_alias_supplied_node_data():
         expected_tree = restored.unflatten([10, 20])
 
         for node in state[0]:
-            kind, node_data, original_keys = node[0], node[2], node[7]
+            kind = optree.PyTreeKind(node[0])
+            node_data, original_keys = node[2], node[7]
             if kind in {optree.PyTreeKind.DICT, optree.PyTreeKind.ORDEREDDICT}:
                 node_data.reverse()  # a dict/OrderedDict node's keys list
                 node_data.append('injected')

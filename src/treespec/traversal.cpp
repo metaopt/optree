@@ -174,12 +174,12 @@ py::object PyTreeIter::Next() {
     }
 
 #if !defined(Py_GIL_DISABLED)
-    const py::gil_scoped_release_simple gil_release{};
+    const scoped_gil_release gil_release{};
 #endif
     const scoped_lock lock{m_mutex};
     {
 #if !defined(Py_GIL_DISABLED)
-        const py::gil_scoped_acquire_simple gil_acquire{};
+        const scoped_gil_acquire gil_acquire{};
 #endif
         m_running_thread_id.store(ident, std::memory_order_release);
         try {

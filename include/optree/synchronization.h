@@ -80,6 +80,18 @@ using scoped_write_lock = std::unique_lock<read_write_mutex>;
 
 #endif
 
+#if PYBIND11_VERSION_HEX >= 0x03000000  // pybind11 3.0.0.dev0
+
+using scoped_gil_acquire = py::gil_scoped_acquire_simple;
+using scoped_gil_release = py::gil_scoped_release_simple;
+
+#else
+
+using scoped_gil_acquire = py::gil_scoped_acquire;
+using scoped_gil_release = py::gil_scoped_release;
+
+#endif
+
 class scoped_critical_section {
 public:
     scoped_critical_section() = delete;

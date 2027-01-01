@@ -306,7 +306,7 @@ public:
         std::optional<StoredType> cached_value{};
         {
 #if !defined(Py_GIL_DISABLED)
-            const py::gil_scoped_release_simple gil_release{};
+            const scoped_gil_release gil_release{};
 #endif
             const scoped_read_lock lock{m_mutex};
             const auto it = m_cache.find(cache_key);
@@ -338,7 +338,7 @@ public:
         bool registered = false;
         {
 #if !defined(Py_GIL_DISABLED)
-            const py::gil_scoped_release_simple gil_release{};
+            const scoped_gil_release gil_release{};
 #endif
             const scoped_write_lock lock{m_mutex};
             const auto [it, inserted] = m_cleanup_registered.try_emplace(interpreter_id, false);
@@ -367,7 +367,7 @@ public:
         bool inserted = false;
         if (registered) [[likely]] {
 #if !defined(Py_GIL_DISABLED)
-            const py::gil_scoped_release_simple gil_release{};
+            const scoped_gil_release gil_release{};
 #endif
             const scoped_write_lock lock{m_mutex};
             if (m_cache.size() < m_max_size) [[likely]] {
