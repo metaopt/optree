@@ -14,6 +14,7 @@ on:
       - setup.py
       - setup.cfg
       - pyproject.toml
+      - requirements.txt
       - MANIFEST.in
       - CMakeLists.txt
       - include/**
@@ -76,7 +77,6 @@ jobs:
           - "3.11"
           - "3.12"
           - "3.13"
-          - "3.13t"
           - "3.14"
           - "3.14t"
           - "3.15"
@@ -396,11 +396,7 @@ jobs:
               echo "::endgroup::"
               BACKTRACE_COMMAND="gdb --exec ${{ env.PYTHON }} --core '{}' -ex 'bt -full' -ex 'q'"
             elif [[ "${{ runner.os }}" == 'macOS' ]]; then
-              echo "::group::Install LLDB"
-              brew update --quiet --force
-              brew list --formula llvm >/dev/null || brew install --formula llvm
-              echo "::endgroup::"
-              BACKTRACE_COMMAND="$(brew --prefix llvm)/bin/lldb --file ${{ env.PYTHON }} --core '{}' -o 'bt all' -o 'q'"
+              BACKTRACE_COMMAND="xcrun lldb --file ${{ env.PYTHON }} --core '{}' -o 'bt all' -o 'q'"
             elif [[ "${{ runner.os }}" == 'Windows' ]]; then
               BACKTRACE_COMMAND="cdb -z '{}' -c \"!py; !analyze -vv; .ecxr; kP; q\""
             fi

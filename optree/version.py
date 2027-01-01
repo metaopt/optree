@@ -14,8 +14,6 @@
 # ==============================================================================
 """OpTree: Optimized PyTree Utilities."""
 
-# pylint: disable=invalid-name
-
 __version__ = '0.20.0'
 __license__ = 'Apache-2.0'
 __author__ = 'OpTree Contributors'

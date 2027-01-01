@@ -131,7 +131,6 @@ __all__ = [
 
 
 if sys.version_info >= (3, 15) and _C.OPTREE_HAS_FROZENDICT:  # pragma: >=3.15 cover
-    # pylint: disable-next=no-name-in-module,ungrouped-imports
     from builtins import frozendict as FrozenDict  # noqa: N812
 
     __all__.insert(__all__.index('Dict') + 1, 'FrozenDict')
@@ -306,7 +305,7 @@ class PyTree(Generic[T]):  # pragma: no cover
             cls.__instances__[pytree_alias] = (param, name)  # type: ignore[index]
         return pytree_alias  # type: ignore[return-value]
 
-    def __new__(cls, /) -> Never:  # pylint: disable=arguments-differ
+    def __new__(cls, /) -> Never:
         """Prohibit instantiation."""
         raise TypeError('Cannot instantiate special typing classes.')
 
@@ -519,7 +518,6 @@ class StructSequenceMeta(type):
 # Reference: https://github.com/python/typeshed/blob/main/stdlib/_typeshed/__init__.pyi
 # This is an internal CPython type that is like, but subtly different from a NamedTuple.
 # `StructSequence` classes are unsubclassable, so are all decorated with `@final`.
-# pylint: disable-next=invalid-name,missing-class-docstring
 @final
 class StructSequence(tuple[_T_co, ...], metaclass=StructSequenceMeta):
     """A generic type stub for CPython's ``PyStructSequence`` type."""
@@ -534,7 +532,7 @@ class StructSequence(tuple[_T_co, ...], metaclass=StructSequenceMeta):
         """Prohibit subclassing."""
         raise TypeError("type 'StructSequence' is not an acceptable base type")
 
-    # pylint: disable-next=unused-argument,redefined-builtin
+    # pylint: disable-next=redefined-builtin
     def __new__(cls, /, sequence: Iterable[_T_co], dict: dict[str, Any] = ...) -> Self:
         """Create a new :class:`StructSequence` instance."""
         raise NotImplementedError
@@ -585,7 +583,6 @@ def is_structseq_class(cls: object, /) -> bool:
     return False
 
 
-# pylint: disable-next=line-too-long
 StructSequenceFieldType: type[types.MemberDescriptorType] = type(type(sys.version_info).major)  # type: ignore[assignment]
 
 # The name reported for an unnamed PyStructSequence slot; CPython's C-level marker (not a valid
@@ -635,7 +632,6 @@ def structseq_fields(obj: tuple | type[tuple], /) -> tuple[str, ...]:
             sentinels = [object() for _ in range(n_sequence_fields)]
             try:
                 probe = cls(sentinels)
-                # pylint: disable-next=redefined-builtin
                 index_of = {id(sentinel): index for index, sentinel in enumerate(sentinels)}
                 positions = [index_of[id(getattr(probe, name))] for name in named]
             except (TypeError, ValueError, KeyError, AttributeError):  # pragma: no cover

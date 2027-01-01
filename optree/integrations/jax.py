@@ -60,9 +60,7 @@ if TYPE_CHECKING:
 __all__ = ['ArrayLikeTree', 'ArrayTree', 'tree_ravel']
 
 
-# pylint: disable-next=invalid-name
 ArrayLikeTree: TypeAlias = PyTreeTypeVar('ArrayLikeTree', ArrayLike)  # type: ignore[valid-type]
-# pylint: disable-next=invalid-name
 ArrayTree: TypeAlias = PyTreeTypeVar('ArrayTree', Array)  # type: ignore[valid-type]
 
 

@@ -124,7 +124,7 @@ def check_module_importable():
         9,
     ]
     if sys.version_info >= (3, 15) and optree._C.OPTREE_HAS_FROZENDICT:
-        from builtins import frozendict  # pylint: disable=no-name-in-module
+        from builtins import frozendict
 
         tree['i'] = frozendict({'k': 11, 'j': 10})
         expected_leaves1.extend([10, 11])

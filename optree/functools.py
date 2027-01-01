@@ -75,10 +75,7 @@ class _HashablePartialShim:
 
 # pylint: disable-next=protected-access
 @registry.register_pytree_node_class(namespace=registry.__GLOBAL_NAMESPACE)
-class partial(  # noqa: N801 # pylint: disable=invalid-name,too-few-public-methods
-    functools.partial,
-    CustomTreeNode[T],
-):
+class partial(functools.partial, CustomTreeNode[T]):  # noqa: N801 # pylint: disable=invalid-name
     """A version of :func:`functools.partial` that works in pytrees.
 
     Use it for partial function evaluation in a way that is compatible with transformations,

@@ -7,7 +7,9 @@ sphinx-autodoc-typehints
 sphinx-copybutton
 sphinx-rtd-theme
 sphinxcontrib-bibtex
+sphinxcontrib-spelling
 docutils
+pyenchant
 
 --extra-index-url https://download.pytorch.org/whl/cpu
 

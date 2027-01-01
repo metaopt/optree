@@ -39,10 +39,10 @@ import helpers
 import optree
 from helpers import (
     GLOBAL_NAMESPACE,
-    HAS_DEFERRED_TYPE_REFS,
     NAMESPACED_TREE,
     NODETYPE_REGISTRY,
     OPTREE_HAS_FROZENDICT,
+    PYBIND11_VERSION_HEX,
     PYPY,
     STANDARD_DICT_TYPES,
     TEST_ROOT,
@@ -57,7 +57,6 @@ from helpers import (
     parametrize,
     recursionlimit,
     skipif_android,
-    skipif_deferred_type_refs,
     skipif_ios,
     skipif_pypy,
     skipif_wasm,
@@ -206,12 +205,12 @@ def test_treespec_rich_compare(
             none_is_leaf=none_is_leaf,
             namespace=namespace,
         )
-        assert treespec == treespec
-        assert not (treespec != treespec)
-        assert not (treespec < treespec)
-        assert not (treespec > treespec)
-        assert treespec <= treespec
-        assert treespec >= treespec
+        assert (treespec == treespec) is True
+        assert (treespec != treespec) is False
+        assert (treespec < treespec) is False
+        assert (treespec > treespec) is False
+        assert (treespec <= treespec) is True
+        assert (treespec >= treespec) is True
         assert optree.treespec_is_prefix(treespec, treespec, strict=False)
         assert not optree.treespec_is_prefix(treespec, treespec, strict=True)
         assert optree.treespec_is_suffix(treespec, treespec, strict=False)
@@ -220,19 +219,19 @@ def test_treespec_rich_compare(
         if 'FlatCache' in str(treespec) or treespec == suffix_treespec:
             return
 
-        assert treespec != suffix_treespec
-        assert not (treespec == suffix_treespec)
-        assert treespec != suffix_treespec
-        assert treespec < suffix_treespec
-        assert not (treespec > suffix_treespec)
-        assert treespec <= suffix_treespec
-        assert not (treespec >= suffix_treespec)
-        assert suffix_treespec != treespec
-        assert not (suffix_treespec == treespec)
-        assert suffix_treespec > treespec
-        assert not (suffix_treespec < treespec)
-        assert suffix_treespec >= treespec
-        assert not (suffix_treespec <= treespec)
+        assert (treespec != suffix_treespec) is True
+        assert (treespec == suffix_treespec) is False
+        assert (treespec != suffix_treespec) is True
+        assert (treespec < suffix_treespec) is True
+        assert (treespec > suffix_treespec) is False
+        assert (treespec <= suffix_treespec) is True
+        assert (treespec >= suffix_treespec) is False
+        assert (suffix_treespec != treespec) is True
+        assert (suffix_treespec == treespec) is False
+        assert (suffix_treespec > treespec) is True
+        assert (suffix_treespec < treespec) is False
+        assert (suffix_treespec >= treespec) is True
+        assert (suffix_treespec <= treespec) is False
 
 
 @parametrize(
@@ -464,9 +463,8 @@ def test_treespec_self_referential():
 
     gc_collect()
     if not PYPY:
-        with recursionlimit(64):
-            with pytest.raises(RecursionError):
-                assert treespec != other
+        with recursionlimit(64), pytest.raises(RecursionError):
+            assert treespec != other
 
         wr = weakref.ref(treespec)
         del treespec, key, other
@@ -475,14 +473,9 @@ def test_treespec_self_referential():
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
-@skipif_deferred_type_refs
 def test_treespec_custom_node_reference_cycle_is_collectable():
-    # A treespec reaches a registered custom type through the shared registration held by its custom
-    # node. Once the registry no longer pins the registration, the node is its sole owner, so
-    # `PyTreeSpec::PyTpTraverse` reports those objects and the cyclic GC can collect a cycle through
-    # them. The cycle keeps the heap type alive, and free-threaded builds before 3.14 hold deferred
-    # references to type objects in per-thread caches, so `gc_collect()` cannot reclaim it there.
-    # 3.14t does, so this keeps free-threaded coverage.
+    # After unregistration, the custom node is the sole owner of the registration.
+    # `PyTreeSpec::PyTpTraverse` must visit the registered type so GC can collect the cycle.
     class Cyclic:
         pass
 
@@ -506,7 +499,6 @@ def test_treespec_custom_node_reference_cycle_is_collectable():
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
-@skipif_deferred_type_refs
 def test_treespec_custom_node_reference_cycle_is_collectable_with_repeated_nodes():
     # Regression: the traverse reported a registration's members only when a single node held it,
     # so a treespec containing the same registered type more than once never reported them and the
@@ -567,8 +559,7 @@ def test_treespec_shared_registration_refs_are_not_reported():
     wr = weakref.ref(Shared)
     del Shared
     gc_collect()
-    if not HAS_DEFERRED_TYPE_REFS:
-        assert wr() is None
+    assert wr() is None
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
@@ -602,8 +593,7 @@ def test_treespec_shared_registration_is_still_not_reported_with_repeated_nodes(
     wr = weakref.ref(Shared)
     del Shared
     gc_collect()
-    if not HAS_DEFERRED_TYPE_REFS:
-        assert wr() is None
+    assert wr() is None
 
 
 @skipif_pypy  # relies on CPython's reference-cycle collector
@@ -858,14 +848,20 @@ def test_treespec_pickle_roundtrip(
                 )
 
 
+def test_treespec_pickle_reducer():
+    methods = vars(optree.PyTreeSpec)
+    assert '__reduce__' in methods
+    if PYBIND11_VERSION_HEX >= 0x030200F0:  # pybind11 3.2.0
+        assert '__reduce_ex__' in methods
+
+
 @skipif_wasm
 @skipif_android
 @skipif_ios
 def test_treespec_pickle_all_protocols_roundtrip():
-    # pybind11's pickle support reconstructs cleanly only at protocol >= 2. Protocols 0 and 1 used
-    # to reconstruct via `object.__new__`, which pybind11 rejects with an untranslated C++ exception
-    # that aborts the interpreter (SIGABRT). Run in a subprocess so a regression fails this test
-    # rather than killing the whole suite.
+    # Before pybind/pybind11#6301, the default reduction for protocols 0 and 1 could abort the
+    # interpreter in `object.__new__`. Exercise our custom `PyTreeSpec.__reduce__` in a subprocess
+    # so a regression on older pybind11 versions cannot abort the entire suite.
     check_script_in_subprocess(
         r"""
         import pickle
@@ -881,8 +877,7 @@ def test_treespec_pickle_all_protocols_roundtrip():
             defaultdict(int, {'b': 1, 'a': 2}),
         ]
         if sys.version_info >= (3, 15) and optree._C.OPTREE_HAS_FROZENDICT:
-            # `frozendict` node data is the same mutable key list as `dict`, and the protocol 0/1
-            # path reduces through `copyreg.__newobj__` rather than pybind11's own reduction.
+            # `frozendict` uses the same mutable key list as `dict` for its node data.
             trees.append(frozendict({'b': 1, 'a': 2, 'c': (3, 4)}))
 
         for tree in trees:
@@ -977,7 +972,8 @@ def test_treespec_getstate_does_not_alias_internal_node_data():
         before = repr(state)
 
         for node in node_states:
-            kind, node_data, node_entries, original_keys = node[0], node[2], node[3], node[7]
+            kind = optree.PyTreeKind(node[0])
+            node_data, node_entries, original_keys = node[2], node[3], node[7]
             if kind in {optree.PyTreeKind.DICT, optree.PyTreeKind.ORDEREDDICT}:
                 node_data.append('injected')  # a dict/OrderedDict node's keys list
             elif kind == optree.PyTreeKind.DEFAULTDICT:
@@ -1023,17 +1019,15 @@ def test_treespec_getstate_aliases_custom_node_data():
             namespace='getstate_alias_custom',
         )
         before = repr(treespec)
-        custom_state = next(
-            node for node in treespec.__getstate__()[0] if node[0] == optree.PyTreeKind.CUSTOM
-        )
+        # Pickled kinds are integers. Before pybind11 3, `PyTreeKind` is not an `IntEnum`.
+        custom_kind = int(optree.PyTreeKind.CUSTOM)
+        custom_state = next(node for node in treespec.__getstate__()[0] if node[0] == custom_kind)
         assert custom_state[2] == {'alpha': 3, 'beta': 4}
 
         # Mutate the aliased metadata in place via the pickled state.
         custom_state[2]['gamma'] = 5  # mutate the aliased metadata in place
 
-        aliased = next(
-            node for node in treespec.__getstate__()[0] if node[0] == optree.PyTreeKind.CUSTOM
-        )
+        aliased = next(node for node in treespec.__getstate__()[0] if node[0] == custom_kind)
         assert aliased[2] is custom_state[2]
         assert aliased[2] == {'alpha': 3, 'beta': 4, 'gamma': 5}  # the mutation reached the spec
         assert repr(treespec) == before.replace(
@@ -1048,9 +1042,7 @@ def test_treespec_getstate_aliases_custom_node_data():
         # succeeds and rebuilds a different object: the corruption is silent, not an error.
         custom_state[2].clear()
         custom_state[2]['alpha'] = 42
-        aliased = next(
-            node for node in treespec.__getstate__()[0] if node[0] == optree.PyTreeKind.CUSTOM
-        )
+        aliased = next(node for node in treespec.__getstate__()[0] if node[0] == custom_kind)
         assert aliased[2] is custom_state[2]
         assert aliased[2] == {'alpha': 42}
         assert repr(treespec) == before.replace(
@@ -1099,7 +1091,8 @@ def test_treespec_setstate_does_not_alias_supplied_node_data():
         expected_tree = restored.unflatten([10, 20])
 
         for node in state[0]:
-            kind, node_data, original_keys = node[0], node[2], node[7]
+            kind = optree.PyTreeKind(node[0])
+            node_data, original_keys = node[2], node[7]
             if kind in {optree.PyTreeKind.DICT, optree.PyTreeKind.ORDEREDDICT}:
                 node_data.reverse()  # a dict/OrderedDict node's keys list
                 node_data.append('injected')
@@ -1519,15 +1512,15 @@ def test_treespec_compose_children(
                 stack.append((composed_child.children(), expected_child.children()))
 
         if treespec == expected_treespec:
-            assert not (treespec != expected_treespec)
-            assert not (treespec < expected_treespec)
-            assert treespec <= expected_treespec
-            assert not (treespec > expected_treespec)
-            assert treespec >= expected_treespec
-            assert expected_treespec >= treespec
-            assert not (expected_treespec > treespec)
-            assert expected_treespec <= treespec
-            assert not (expected_treespec < treespec)
+            assert (treespec != expected_treespec) is False
+            assert (treespec < expected_treespec) is False
+            assert (treespec <= expected_treespec) is True
+            assert (treespec > expected_treespec) is False
+            assert (treespec >= expected_treespec) is True
+            assert (expected_treespec >= treespec) is True
+            assert (expected_treespec > treespec) is False
+            assert (expected_treespec <= treespec) is True
+            assert (expected_treespec < treespec) is False
             assert not optree.treespec_is_prefix(treespec, expected_treespec, strict=True)
             assert optree.treespec_is_prefix(treespec, expected_treespec, strict=False)
             assert not optree.treespec_is_suffix(treespec, expected_treespec, strict=True)
@@ -1537,15 +1530,15 @@ def test_treespec_compose_children(
             assert not optree.treespec_is_suffix(expected_treespec, treespec, strict=True)
             assert optree.treespec_is_suffix(expected_treespec, treespec, strict=False)
         else:
-            assert treespec != expected_treespec
-            assert treespec < expected_treespec
-            assert treespec <= expected_treespec
-            assert not (treespec > expected_treespec)
-            assert not (treespec >= expected_treespec)
-            assert expected_treespec >= treespec
-            assert expected_treespec > treespec
-            assert not (expected_treespec <= treespec)
-            assert not (expected_treespec < treespec)
+            assert (treespec != expected_treespec) is True
+            assert (treespec < expected_treespec) is True
+            assert (treespec <= expected_treespec) is True
+            assert (treespec > expected_treespec) is False
+            assert (treespec >= expected_treespec) is False
+            assert (expected_treespec >= treespec) is True
+            assert (expected_treespec > treespec) is True
+            assert (expected_treespec <= treespec) is False
+            assert (expected_treespec < treespec) is False
             assert optree.treespec_is_prefix(treespec, expected_treespec, strict=True)
             assert optree.treespec_is_prefix(treespec, expected_treespec, strict=False)
             assert not optree.treespec_is_suffix(treespec, expected_treespec, strict=True)
@@ -3537,7 +3530,7 @@ def test_frozendict_unsupported_build_surface():
     assert 'treespec_frozendict' in optree.__all__
 
     # No dict-family surface claims `frozendict`.
-    assert STANDARD_DICT_TYPES == frozenset({dict, OrderedDict, defaultdict})
+    assert frozenset({dict, OrderedDict, defaultdict}) == STANDARD_DICT_TYPES
     assert not any(
         getattr(entry.type, '__name__', None) == 'frozendict'
         for entry in NODETYPE_REGISTRY.values()
