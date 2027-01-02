@@ -25,6 +25,7 @@ import itertools
 import sys
 import textwrap
 from collections import OrderedDict, defaultdict, deque
+from types import NoneType
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, SupportsIndex, SupportsInt, overload
 
 import optree._C as _C
@@ -1875,7 +1876,7 @@ def broadcast_common(
     This function returns two lists of leaves of the same length, both in the leaf order of the
     common suffix structure of ``tree`` and ``other_tree``. The leaves are replicated from ``tree``
     and ``other_tree``. The number of replicas is determined by the corresponding subtree in the
-    suffix structure.
+    suffix structure. Custom node unflatten functions are not invoked.
 
     >>> broadcast_common(1, [2, 3, 4])
     ([1, 1, 1], [2, 3, 4])
@@ -1914,18 +1915,51 @@ def broadcast_common(
         Two lists of leaves in ``tree`` and ``other_tree`` broadcasted to match the number of leaves
         in the common suffix structure.
     """  # pylint: disable=line-too-long
-    (broadcasted_tree, other_broadcasted_tree), treespec = _tree_broadcast_common_with_treespec(
+    flat_args, _ = _tree_broadcast_common_leaves(
         tree,
         other_tree,
         is_leaf=is_leaf,
         none_is_leaf=none_is_leaf,
         namespace=namespace,
     )
-    # The common suffix treespec bottoms out at the caller's leaves, so these are `T`, not subtrees.
-    return (  # type: ignore[return-value]
-        treespec.flatten_up_to(broadcasted_tree),
-        treespec.flatten_up_to(other_broadcasted_tree),
+    return flat_args[0], flat_args[1]
+
+
+def _tree_broadcast_common_leaves(
+    tree: PyTree[T],
+    /,
+    *rests: PyTree[T],
+    is_leaf: Callable[[T], bool] | None = None,
+    none_is_leaf: bool = False,
+    namespace: str = '',
+) -> tuple[list[list[T]], PyTreeSpec]:
+    """Broadcast leaf indices without reconstructing custom nodes with placeholder values."""
+    flattened = [_C.flatten(t, is_leaf, none_is_leaf, namespace) for t in (tree, *rests)]
+    treespec = flattened[0][1]
+    for _, other_treespec in flattened[1:]:
+        treespec = treespec.broadcast_to_common_suffix(other_treespec)
+
+    def index_node(node_type: type, metadata: Any, children: tuple[Any, ...]) -> Any:
+        if node_type in STANDARD_DICT_TYPES:
+            keys = metadata[1] if node_type is defaultdict else metadata
+            # Preserve each node's traversal order while retaining key-based alignment.
+            return OrderedDict(zip(keys, children, strict=True))
+        if node_type is NoneType:
+            return None
+        return children
+
+    index_trees = [spec.walk(range(spec.num_leaves), f_node=index_node) for _, spec in flattened]
+    broadcasted_indices, index_treespec = _tree_broadcast_common_with_treespec(
+        index_trees[0],
+        *index_trees[1:],
+        none_is_leaf=none_is_leaf,
     )
+    # Every index leaf comes from `range(spec.num_leaves)`, hence is an integer.
+    flat_args = [
+        [leaves[index] for index in index_treespec.flatten_up_to(indices)]  # type: ignore[call-overload]
+        for (leaves, _), indices in zip(flattened, broadcasted_indices, strict=True)
+    ]
+    return flat_args, treespec
 
 
 def tree_broadcast_map(
@@ -1954,7 +1988,7 @@ def tree_broadcast_map(
     {'x': False, 'y': (False, False), 'z': True}
 
     If multiple inputs are given, all input trees will be broadcasted to the common suffix structure
-    of all inputs:
+    of all inputs. Custom node unflatten functions receive only the mapped leaf values:
 
     >>> tree_broadcast_map(lambda x, y: x * y, [5, 6, (3, 4)], [{'a': 7, 'b': 9}, [1, 2], 8])
     [{'a': 35, 'b': 45}, [6, 12], (24, 32)]
@@ -1992,14 +2026,13 @@ def tree_broadcast_map(
             namespace=namespace,
         )
 
-    broadcasted, treespec = _tree_broadcast_common_with_treespec(
+    flat_args, treespec = _tree_broadcast_common_leaves(
         tree,
         *rests,
         is_leaf=is_leaf,
         none_is_leaf=none_is_leaf,
         namespace=namespace,
     )
-    flat_args = [treespec.flatten_up_to(broadcasted_tree) for broadcasted_tree in broadcasted]
     return treespec.unflatten(map(func, *flat_args))
 
 
@@ -2075,14 +2108,13 @@ def tree_broadcast_map_with_path(
             namespace=namespace,
         )
 
-    broadcasted, treespec = _tree_broadcast_common_with_treespec(
+    flat_args, treespec = _tree_broadcast_common_leaves(
         tree,
         *rests,
         is_leaf=is_leaf,
         none_is_leaf=none_is_leaf,
         namespace=namespace,
     )
-    flat_args = [treespec.flatten_up_to(broadcasted_tree) for broadcasted_tree in broadcasted]
     return treespec.unflatten(map(func, treespec.paths(), *flat_args))
 
 
@@ -2173,14 +2205,13 @@ def tree_broadcast_map_with_accessor(
             namespace=namespace,
         )
 
-    broadcasted, treespec = _tree_broadcast_common_with_treespec(
+    flat_args, treespec = _tree_broadcast_common_leaves(
         tree,
         *rests,
         is_leaf=is_leaf,
         none_is_leaf=none_is_leaf,
         namespace=namespace,
     )
-    flat_args = [treespec.flatten_up_to(broadcasted_tree) for broadcasted_tree in broadcasted]
     return treespec.unflatten(map(func, treespec.accessors(), *flat_args))
 
 

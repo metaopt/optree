@@ -3654,6 +3654,56 @@ def test_tree_broadcast_map_single_input_flattens_only_once():
         assert counter.count == 1, name
 
 
+@pytest.mark.parametrize('variant', ['', '_with_path', '_with_accessor'])
+def test_tree_broadcast_map_custom_set(variant):
+    namespace = 'broadcast-map-custom-set'
+    optree.register_pytree_node(
+        set,
+        lambda values: (sorted(values), None),
+        lambda _, values: set(values),
+        namespace=namespace,
+    )
+    try:
+        broadcast_map = getattr(optree, f'tree_broadcast_map{variant}')
+        func = operator.add if not variant else lambda _, x, y: x + y
+        assert broadcast_map(func, {1, 2, 3}, {10, 20, 30}, namespace=namespace) == {
+            11,
+            22,
+            33,
+        }
+        assert broadcast_map(func, {1, 2, 3}, 10, namespace=namespace) == {11, 12, 13}
+        assert broadcast_map(func, 10, {1, 2, 3}, namespace=namespace) == {11, 12, 13}
+    finally:
+        optree.unregister_pytree_node(set, namespace=namespace)
+
+
+@pytest.mark.parametrize('variant', ['', '_with_path', '_with_accessor'])
+def test_tree_broadcast_map_custom_numeric_container(variant):
+    class Vector:
+        def __init__(self, values):
+            self.values = tuple(map(float, values))
+
+    namespace = 'broadcast-map-custom-numeric-container'
+    optree.register_pytree_node(
+        Vector,
+        lambda vector: (vector.values, None),
+        lambda _, values: Vector(values),
+        namespace=namespace,
+    )
+    try:
+        broadcast_map = getattr(optree, f'tree_broadcast_map{variant}')
+        func = operator.mul if not variant else lambda _, x, y: x * y
+        tree = {'weight': Vector([1, 2, 3])}
+        result = broadcast_map(func, tree, 0.5, namespace=namespace)
+        assert result['weight'].values == (0.5, 1.0, 1.5)
+        assert optree.broadcast_common(tree, 0.5, namespace=namespace) == (
+            [1.0, 2.0, 3.0],
+            [0.5, 0.5, 0.5],
+        )
+    finally:
+        optree.unregister_pytree_node(Vector, namespace=namespace)
+
+
 def test_broadcast_common():
     assert optree.broadcast_common(1, [2, 3, 4]) == ([1, 1, 1], [2, 3, 4])
     assert optree.broadcast_common([1, 2, 3], [4, 5, 6]) == ([1, 2, 3], [4, 5, 6])
